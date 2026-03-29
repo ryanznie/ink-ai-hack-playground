@@ -1,6 +1,6 @@
 // OCR Service client
 // Two paths:
-//   1. LightOnOCR: render strokes → PNG → backend /ocr/stream
+//   1. Image OCR: render strokes → PNG → backend /ocr/stream
 //   2. Ink Recognition: raw strokes → ink-ai's RecognitionService (Google Handwriting API)
 
 import { getRecognitionService } from '../recognition/RecognitionService';
@@ -22,7 +22,14 @@ export type OnEnhancedImageCallback = (dataUrl: string) => void;
 
 export async function ocrViaInkRecognition(strokes: Stroke[], onToken: OnTokenCallback): Promise<OcrResult> {
   const startTime = performance.now();
+
+  // Check if recognition service is configured
   const service = getRecognitionService();
+  const available = await service.isAvailable();
+  if (!available) {
+    throw new Error('Ink Recognition service unavailable. Set INK_RECOGNITION_API_URL in .env');
+  }
+
   const result = await service.recognizeGoogle(strokes);
   const text = result.rawText || '';
   onToken(text, text);
@@ -33,7 +40,7 @@ export async function ocrViaInkRecognition(strokes: Stroke[], onToken: OnTokenCa
   };
 }
 
-// ── LightOnOCR (image-based, calls backend) ─────────────────────────────────────
+// ── Image OCR (image-based, calls backend) ─────────────────────────────────────
 
 export class OcrService {
   private baseUrl: string;

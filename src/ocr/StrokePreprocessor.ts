@@ -142,7 +142,8 @@ function alignBaseline(strokes: Stroke[]): Stroke[] {
       continue;
     }
 
-    // Shift each stroke vertically to flatten the baseline
+    // Flatten the baseline: each stroke's bottom was at (cx, slope*cx + intercept).
+    // Shift it so it sits at y = intercept (the horizontal baseline).
     for (const s of line) {
       const b = getStrokeBoundingBox(s);
       if (!b) {
@@ -150,7 +151,8 @@ function alignBaseline(strokes: Stroke[]): Stroke[] {
         continue;
       }
       const cx = (b.left + b.right) / 2;
-      const dy = intercept - (slope * cx + intercept);
+      // How far this stroke's baseline deviates from horizontal
+      const dy = -(slope * cx);
 
       result.push({
         ...s,

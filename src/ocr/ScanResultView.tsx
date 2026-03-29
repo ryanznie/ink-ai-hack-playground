@@ -1,5 +1,5 @@
 // ScanResultView — Two OCR paths:
-//   LightOnOCR: strokes → image → backend OCR
+//   Image OCR: strokes → image → backend OCR
 //   Ink Recognition: strokes → Google Handwriting API (ink-ai's existing RecognitionService)
 
 import { useState, useCallback, useRef, useEffect } from 'react';
@@ -40,7 +40,7 @@ export function useScan() {
     strokesRef.current = strokes;
 
     try {
-      // Render image (needed for display + LightOnOCR)
+      // Render image (needed for display + Image OCR)
       setScanState({ ...INITIAL_STATE, stage: 'rendering' });
       const canvasImage = await renderStrokesToImage(strokes);
       setScanState(s => ({ ...s, canvasImage, stage: 'ocr', streamingText: '' }));
@@ -53,7 +53,7 @@ export function useScan() {
           setScanState(s => ({ ...s, streamingText: fullText }));
         });
       } else {
-        // LightOnOCR — send image to backend
+        // Image OCR — send image to backend
         const ocrService = getOcrService();
         ocrResult = await ocrService.extractTextStreaming(
           canvasImage.blob,
@@ -80,9 +80,14 @@ export function useScan() {
     }
   }, [selectedModel, enhance]);
 
+  // Track object URLs for cleanup
+  const objectUrlRef = useRef<string | null>(null);
+
   const runScanFromFile = useCallback(async (file: File) => {
-    // File upload — only LightOnOCR works (no strokes for ink recognition)
+    // File upload — only Image OCR works (no strokes for ink recognition)
+    if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
     const dataUrl = URL.createObjectURL(file);
+    objectUrlRef.current = dataUrl;
     const blob = file as Blob;
     strokesRef.current = [];
 
@@ -145,6 +150,10 @@ export function useScan() {
   }, [scanState.canvasImage, runScan, enhance]);
 
   const resetScan = useCallback(() => {
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
     setScanState(INITIAL_STATE);
     strokesRef.current = [];
   }, []);
@@ -155,7 +164,7 @@ export function useScan() {
 // ── UI Component ───────────────────────────────────────────────────────────────
 
 const MODEL_OPTIONS: { value: OcrModel; label: string; desc: string }[] = [
-  { value: 'lighton', label: 'LightOnOCR', desc: 'Image-based OCR (local backend)' },
+  { value: 'lighton', label: 'Image OCR', desc: 'Image-based text extraction' },
   { value: 'ink', label: 'Ink Recognition', desc: 'Stroke-based recognition (ink-ai)' },
 ];
 
