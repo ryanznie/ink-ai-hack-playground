@@ -11,6 +11,7 @@ export interface OcrResult {
   model: string;
   processingTimeMs: number;
   enhancedImageUrl?: string;
+  invoiceNumber?: string;
 }
 
 export type OcrModel = 'lighton' | 'ink';
@@ -81,6 +82,7 @@ export class OcrService {
     let fullText = '';
     let serverTimeMs = 0;
     let enhancedImageUrl: string | undefined;
+    let invoiceNumber: string | undefined;
     let buffer = '';
 
     while (true) {
@@ -101,6 +103,8 @@ export class OcrService {
           } else if (event.type === 'enhanced_image' && event.data_url) {
             enhancedImageUrl = event.data_url;
             onEnhancedImage?.(event.data_url);
+          } else if (event.type === 'invoice_number' && event.invoice_number) {
+            invoiceNumber = event.invoice_number;
           } else if (event.type === 'done') {
             serverTimeMs = event.processing_time_ms ?? 0;
           }
@@ -113,6 +117,7 @@ export class OcrService {
       model: 'lighton',
       processingTimeMs: serverTimeMs || (performance.now() - startTime),
       enhancedImageUrl,
+      invoiceNumber,
     };
   }
 

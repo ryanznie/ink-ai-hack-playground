@@ -104,24 +104,20 @@ export function useScan() {
         (_token, fullText) => {
           setScanState(s => ({ ...s, streamingText: fullText }));
         },
-        enhance,
-        (enhancedUrl) => {
-          setScanState(s => ({ ...s, enhancedImageUrl: enhancedUrl }));
-        },
+        false,  // never enhance uploaded images
       );
 
       setScanState(s => ({
         ...s,
         ocrResult,
         streamingText: ocrResult.text,
-        enhancedImageUrl: s.enhancedImageUrl || ocrResult.enhancedImageUrl || null,
         stage: 'done',
       }));
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Scan failed';
       setScanState(s => ({ ...s, stage: 'error', error: message }));
     }
-  }, [enhance]);
+  }, []);
 
   const rescan = useCallback(async () => {
     if (strokesRef.current.length > 0) {
@@ -322,6 +318,20 @@ export function ScanResultView({
               </div>
             )}
           </div>
+
+          {/* Invoice Number Result — always shown when done */}
+          {stage === 'done' && displayText && (
+            ocrResult?.invoiceNumber ? (
+              <div style={styles.invoiceCard}>
+                <div style={styles.invoiceLabel}>INVOICE NUMBER DETECTED</div>
+                <div style={styles.invoiceValue}>{ocrResult.invoiceNumber}</div>
+              </div>
+            ) : (
+              <div style={styles.noInvoiceCard}>
+                <span style={styles.noInvoiceText}>No invoice number detected in the text</span>
+              </div>
+            )
+          )}
         </div>
       </div>
     </div>
@@ -386,4 +396,23 @@ const styles: Record<string, React.CSSProperties> = {
   errorBox: { background: '#3a1020', color: '#f87171', padding: 14, borderRadius: 8, fontSize: 14 },
   ocrWaiting: { display: 'flex', alignItems: 'center', gap: 10, color: '#53d8fb', fontSize: 14, padding: '10px 0' },
   spinner: { display: 'inline-block', animation: 'spin 1s linear infinite', fontSize: 18 },
+  invoiceCard: {
+    width: '100%', background: '#0f3460', borderRadius: 10, padding: 16,
+    textAlign: 'center' as const, border: '1px solid #53d8fb',
+  },
+  invoiceLabel: {
+    fontSize: 11, fontWeight: 700, color: '#53d8fb', letterSpacing: 2,
+    marginBottom: 6, textTransform: 'uppercase' as const,
+  },
+  invoiceValue: {
+    fontSize: 28, fontWeight: 700, color: '#ffffff', fontFamily: 'monospace',
+    letterSpacing: 1,
+  },
+  noInvoiceCard: {
+    width: '100%', background: '#16213e', borderRadius: 10, padding: 12,
+    textAlign: 'center' as const, border: '1px solid #2a2a4a',
+  },
+  noInvoiceText: {
+    fontSize: 13, color: '#666', fontStyle: 'italic' as const,
+  },
 };
