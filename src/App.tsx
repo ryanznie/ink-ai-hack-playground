@@ -35,6 +35,7 @@ import { detectRectangleX, lastRectXRejection, type RectangleXResult } from './g
 import { createPaletteIntent } from './palette';
 import type { PaletteIntent, PaletteAction } from './palette';
 import { Toaster } from './toast/Toast';
+import { ScanResultView, useScan } from './ocr';
 import './App.css';
 
 
@@ -99,6 +100,9 @@ function App() {
   useNonogramGeneration(currentNote, setCurrentNote);
   useJigsawGeneration(currentNote, setCurrentNote);
   useColorConnectGeneration(currentNote, setCurrentNote);
+
+  // OCR scan pipeline
+  const { scanState, runScan, runScanFromFile, rescan, resetScan, selectedModel, setSelectedModel, enhance, setEnhance } = useScan();
 
   // Ref to always access the latest note state from async callbacks (avoids stale closures)
   const currentNoteRef = useRef(currentNote);
@@ -227,6 +231,20 @@ function App() {
 
   const [showDebug, setShowDebug] = useState(false);
   const [currentTool, setCurrentTool] = useState<Tool>('pen');
+
+  // Scan: collect all strokes from all StrokeElements + pending strokes and run OCR pipeline
+  const handleScan = useCallback(() => {
+    const allStrokes: Stroke[] = [];
+    for (const el of currentNoteRef.current.elements) {
+      if (el.type === 'stroke') {
+        allStrokes.push(...el.strokes);
+      }
+    }
+    // Also include pending buffered strokes
+    allStrokes.push(...pendingStrokesRef.current);
+    if (allStrokes.length === 0) return;
+    runScan(allStrokes);
+  }, [runScan]);
   const [brushColor, setBrushColor] = useState('#000000');
   const [brushSize, setBrushSize] = useState(3);
 
@@ -1120,6 +1138,40 @@ function App() {
               <circle cx="12" cy="12" r="4"/>
             </svg>
           </button>
+          <button
+            onClick={handleScan}
+            title="Scan handwriting (OCR)"
+            style={{ background: scanState.stage !== 'idle' ? '#0f3460' : undefined }}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 7V5a2 2 0 0 1 2-2h2"/>
+              <path d="M17 3h2a2 2 0 0 1 2 2v2"/>
+              <path d="M21 17v2a2 2 0 0 1-2 2h-2"/>
+              <path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
+              <line x1="7" y1="12" x2="17" y2="12"/>
+            </svg>
+          </button>
+          <input
+            id="ocr-upload"
+            type="file"
+            accept="image/*"
+            style={{ display: 'none' }}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) runScanFromFile(file);
+              e.target.value = '';
+            }}
+          />
+          <button
+            onClick={() => document.getElementById('ocr-upload')?.click()}
+            title="Upload image for OCR"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+          </button>
         </div>
 
         <div className="toolbar-divider" />
@@ -1245,6 +1297,16 @@ function App() {
         </div>
       )}
 
+      <ScanResultView
+        scanState={scanState}
+        selectedModel={selectedModel}
+        onModelChange={setSelectedModel}
+        enhance={enhance}
+        onEnhanceChange={setEnhance}
+        onClose={() => { resetScan(); handleNewNote(); }}
+        onUpload={runScanFromFile}
+        onRescan={rescan}
+      />
       <Toaster />
       <footer className="status-bar">
         <span>Elements: {currentNote.elements.length}</span>
